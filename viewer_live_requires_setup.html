@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PEAKPLAYR — Viewer (Live)</title>
+  <style>
+    :root { --bg:#0a0f1a; --panel:#0b1426; --text:#e5e7eb; --muted:#9ca3af; --border:#1f2937; --good:#10b981; }
+    *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text)}
+    .wrap{max-width:980px;margin:28px auto 40px;padding:0 16px}
+    .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+    input[type="text"]{padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:#0b1426;color:var(--text)}
+    .btn{appearance:none;border:1px solid var(--border);background:#0b1426;color:var(--text);padding:8px 12px;border-radius:10px;font-weight:700;cursor:pointer}
+    .tv{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.01)),#0b1426;border:1px solid var(--border);border-radius:20px;padding:16px}
+    .side{display:flex;flex-direction:column;align-items:center;gap:10px}
+    .team{width:100%;text-align:center;font-weight:900;letter-spacing:1px;text-transform:uppercase;background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.02));border:1px solid var(--border);border-radius:12px;padding:10px 12px;font-size:clamp(18px,4vw,28px)}
+    .scorers,.subs,.cards{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:24px}
+    .chip{font-size:12px;border:1px solid var(--border);padding:4px 8px;border-radius:999px;background:rgba(34,211,238,.10)} .chip.sub{background:rgba(245,158,11,.12)} .chip.og{background:rgba(239,68,68,.15);border-color:#7f1d1d}
+    .center{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:260px}
+    .score{font-size:clamp(28px,7vw,56px);font-weight:900;letter-spacing:1.6px;padding:6px 12px;border-radius:14px;border:1px solid rgba(255,255,255,.15);background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));width:100%;text-align:center}
+    .clock{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.04);font-variant-numeric:tabular-nums;font-weight:800;letter-spacing:.6px}
+    .dot{width:10px;height:10px;border-radius:999px;background:#ef4444} .dot.play{background:var(--good);box-shadow:0 0 0 0 rgba(16,185,129,.6);animation:pulse 1.6s infinite}
+    /* SVG arrows */
+    .arr{width:14px;height:14px;vertical-align:-2px;margin:0 6px}
+    .arr.red line,.arr.red polyline{stroke:#ef4444}
+    .arr.green line,.arr.green polyline{stroke:#10b981}
+    .arr line,.arr polyline{stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+    /* Card icons */
+    .icon-card{width:10px;height:14px;vertical-align:-2px;margin-right:6px}
+    .icon-card.y rect{fill:#facc15;stroke:#ca8a04}
+    .icon-card.r rect{fill:#ef4444;stroke:#b91c1c}
+    .muted{color:var(--muted);font-size:12px;margin-top:8px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="bar">
+      <input id="room" type="text" placeholder="Enter room code (e.g., LIONSU12)" />
+      <button id="connect" class="btn">Join</button>
+      <span id="status" style="opacity:.8"></span>
+    </div>
+
+    <div class="tv">
+      <div class="side">
+        <div id="homeName" class="team">HOME</div>
+        <div id="homeScorers" class="scorers"></div>
+        <div id="homeSubs" class="subs"></div>
+        <div id="homeCards" class="cards"></div>
+      </div>
+
+      <div class="center">
+        <div id="score" class="score">0–0</div>
+        <div class="clock"><span id="liveDot" class="dot"></span><span id="time">00:00</span></div>
+      </div>
+
+      <div class="side">
+        <div id="awayName" class="team">AWAY</div>
+        <div id="awayScorers" class="scorers"></div>
+        <div id="awaySubs" class="subs"></div>
+        <div id="awayCards" class="cards"></div>
+      </div>
+    </div>
+    <p id="hint" class="muted">Waiting for live data…</p>
+  </div>
+
+  <script type="module">
+    // Config – fill to enable Live; otherwise the viewer will say setup required
+    const firebaseConfig = {
+      apiKey: "PASTE_API_KEY",
+      authDomain: "PASTE_AUTH_DOMAIN",
+      databaseURL: "PASTE_DB_URL",
+      projectId: "PASTE_PROJECT_ID",
+      storageBucket: "PASTE_BUCKET",
+      messagingSenderId: "PASTE_SENDER_ID",
+      appId: "PASTE_APP_ID"
+    };
+    const hasLive = Object.values(firebaseConfig).every(v => v && !String(v).startsWith('PASTE_'));
+
+    const $ = s=>document.querySelector(s);
+    const statusEl = $('#status'); const roomInput=$('#room'); const connectBtn=$('#connect');
+    const scoreEl=$('#score'); const timeEl=$('#time'); const dot=$('#liveDot');
+    const homeNameEl=$('#homeName'); const awayNameEl=$('#awayName');
+    const homeScEl=$('#homeScorers'); const awayScEl=$('#awayScorers');
+    const homeSubsEl=$('#homeSubs'); const awaySubsEl=$('#awaySubs');
+    const homeCardsEl=$('#homeCards'); const awayCardsEl=$('#awayCards');
+    const hint=$('#hint');
+
+    let remote = null, ticker=null, firebase = null;
+
+    function chipGoal(e){ return `<span class="chip ${e.og?'og':''}">${escapeHtml(e.name)} (${e.minute}')</span>`; }
+    const leftArrowRed = '<svg class="arr red" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12,5 5,12 12,19"/></svg>';
+    const rightArrowGreen = '<svg class="arr green" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12,5 19,12 12,19"/></svg>';
+    function chipSub(s){ return `<span class="chip sub">${leftArrowRed}${escapeHtml(s.off)} ${rightArrowGreen}${escapeHtml(s.on)} (${s.minute}')</span>`; }
+    const yIcon = '<svg class="icon-card y" viewBox="0 0 20 28" aria-hidden="true"><rect x="2" y="2" width="16" height="24" rx="2" ry="2"/></svg>';
+    const rIcon = '<svg class="icon-card r" viewBox="0 0 20 28" aria-hidden="true"><rect x="2" y="2" width="16" height="24" rx="2" ry="2"/></svg>';
+    function chipCard(c){ const ic = c.type==='R'?rIcon:yIcon; return `<span class="chip">${ic}${escapeHtml(c.name)} (${c.type==='R'?'RED':'YELLOW'}) (${c.minute}')</span>`; }
+
+    function renderScorers(){ homeScEl.innerHTML = (remote?.homeEvents||[]).map(chipGoal).join(' '); awayScEl.innerHTML = (remote?.awayEvents||[]).map(chipGoal).join(' '); }
+    function renderSubs(){ const r=s=> chipSub(s); homeSubsEl.innerHTML = (remote?.homeSubs||[]).map(r).join(' '); awaySubsEl.innerHTML = (remote?.awaySubs||[]).map(r).join(' '); }
+    function renderCards(){ const r=c=> chipCard(c); homeCardsEl.innerHTML = (remote?.homeCards||[]).map(r).join(' '); awayCardsEl.innerHTML = (remote?.awayCards||[]).map(r).join(' '); }
+
+    function escapeHtml(s){ return String(s).replace(/[&<>\"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+    function fmt(ms){ const t=Math.max(0,Math.floor(ms/1000)); const m=Math.floor(t/60), s=t%60; return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'); }
+    function elapsed(){ if(!remote || !remote.startTs) return 0; const now=Date.now(); const base=now - remote.startTs - (remote.pausedMs||0); if(remote.pauseTs) return (remote.pauseTs - remote.startTs - (remote.pausedMs||0)); return base; }
+    function tick(){ timeEl.textContent = fmt(elapsed()); const playing = remote && remote.startTs && !remote.pauseTs; dot.classList.toggle('play', !!playing); }
+    function renderAll(){ scoreEl.textContent = (remote?.home||0)+'–'+(remote?.away||0); homeNameEl.textContent = remote?.homeName||'HOME'; awayNameEl.textContent = remote?.awayName||'AWAY'; renderScorers(); renderSubs(); renderCards(); tick(); }
+
+    async function joinRoom(){
+      if(!hasLive){ alert('Live mode not configured on this viewer. Ask coach to share a link with Firebase set up.'); return; }
+      const room = roomInput.value.trim();
+      if(!room){ alert('Enter a room code.'); return; }
+      statusEl.textContent = 'Connecting…';
+      try {
+        if(!firebase){
+          firebase = {};
+          firebase.app = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
+          firebase.dbm = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js');
+          firebase.appInstance = firebase.app.initializeApp(firebaseConfig);
+          firebase.db = firebase.dbm.getDatabase(firebase.appInstance);
+        }
+        firebase.dbm.onValue(firebase.dbm.ref(firebase.db,'rooms/'+room+'/state'), (s)=>{
+          const val = s.val();
+          if(!val){ statusEl.textContent = 'Waiting for coach…'; return; }
+          remote = val; renderAll(); statusEl.textContent = 'Live'; hint.textContent='';
+        });
+        if(!ticker){ ticker=setInterval(tick,500); }
+      } catch(err){
+        console.error(err); alert('Unable to join live: '+err.message);
+        statusEl.textContent = 'Error';
+      }
+    }
+    connectBtn.addEventListener('click', joinRoom);
+
+    // Mode hint
+    document.getElementById('hint').textContent = hasLive ? 'Enter the room code the coach gives you.' : 'This viewer needs Firebase keys to receive live updates.';
+  </script>
+</body>
+</html>

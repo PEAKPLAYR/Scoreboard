@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PEAKPLAYR Scoreboard</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;background:#0a0f1a;color:#e5e7eb}
+    .wrap{max-width:880px;margin:40px auto;padding:0 16px}
+    h1{margin:0 0 10px;font-size:28px}
+    p{opacity:.9}
+    a.card{display:block;padding:14px 16px;border:1px solid #1f2937;border-radius:12px;margin:10px 0;text-decoration:none;color:#e5e7eb;background:#0b1426}
+    code{background:#111827;padding:2px 6px;border-radius:6px}
+    .muted{opacity:.8}
+    ul{line-height:1.5}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>PEAKPLAYR Scoreboard</h1>
+    <p class="muted">Coach-controlled scoreboard with live viewer (optional Firebase). Minutes in brackets; own goals supported; subs; yellow/red cards; export to CSV/text.</p>
+
+    <a class="card" href="./coach_offline_or_live_cards_export_two_buttons.html"><strong>Coach app</strong> — works offline; live sync when Firebase keys are added</a>
+    <a class="card" href="./viewer_live_requires_setup.html"><strong>Viewer (read-only)</strong> — needs Firebase keys to receive live updates</a>
+
+    <h3>Quick start</h3>
+    <ul>
+      <li>Open the <strong>Coach app</strong> and use it immediately in <em>Offline mode</em>.</li>
+      <li>To enable <em>Live</em> syncing, paste your Firebase Web config into both HTML files (search for <code>PASTE_API_KEY</code> etc.).</li>
+      <li>Then share the <strong>Viewer</strong> link with parents. They enter the same <em>room code</em> you use on the coach app.</li>
+    </ul>
+  </div>
+</body>
+</html>

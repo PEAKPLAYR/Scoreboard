@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PEAKPLAYR — Coach (Offline/Live) + Cards + Export</title>
+  <style>
+    :root { --bg:#0a0f1a; --panel:#0b1426; --text:#e5e7eb; --muted:#9ca3af; --border:#1f2937; --accent:#22d3ee; --good:#10b981; --danger:#ef4444; --warn:#f59e0b; }
+    *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text)}
+    .wrap{max-width:980px;margin:28px auto 40px;padding:0 16px}
+    .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+    input[type="text"]{padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:#0b1426;color:var(--text)}
+    .btn{appearance:none;border:1px solid var(--border);background:#0b1426;color:var(--text);padding:8px 12px;border-radius:10px;font-weight:700;cursor:pointer}
+    .btn:hover{border-color:var(--accent)}
+    .pill{padding:6px 10px;border-radius:999px;border:1px solid var(--border);font-size:12px}
+    .ok{background:rgba(16,185,129,.15)} .bad{background:rgba(239,68,68,.15)} .muted{color:var(--muted)}
+    .tv{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.01)),#0b1426;border:1px solid var(--border);border-radius:20px;padding:16px}
+    .side{display:flex;flex-direction:column;align-items:center;gap:10px}
+    .team{width:100%;text-align:center;font-weight:900;letter-spacing:1px;text-transform:uppercase;background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.02));border:1px solid var(--border);border-radius:12px;padding:10px 12px;font-size:clamp(18px,4vw,28px);user-select:none;cursor:pointer}
+    .goal-btn{appearance:none;border:1px solid var(--border);background:linear-gradient(90deg,rgba(16,185,129,.18),rgba(34,197,94,.18));color:var(--text);padding:10px 14px;border-radius:12px;font-weight:800;cursor:pointer;text-transform:uppercase;letter-spacing:.6px}
+    .sub-btn{appearance:none;border:1px solid var(--border);background:linear-gradient(90deg,rgba(245,158,11,.18),rgba(234,179,8,.18));color:var(--text);padding:8px 12px;border-radius:10px;font-weight:800;cursor:pointer;text-transform:uppercase;letter-spacing:.6px}
+    .card-row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+    .card-btn{appearance:none;border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:10px;font-weight:800;cursor:pointer;text-transform:uppercase;letter-spacing:.6px}
+    .card-btn.yellow{background:linear-gradient(90deg,rgba(250,204,21,.22),rgba(234,179,8,.18))}
+    .card-btn.red{background:linear-gradient(90deg,rgba(239,68,68,.22),rgba(185,28,28,.18))}
+    .scorers,.subs,.cards{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:24px}
+    .chip{font-size:12px;border:1px solid var(--border);padding:4px 8px;border-radius:999px;background:rgba(34,211,238,.10)}
+    .chip.sub{background:rgba(245,158,11,.12)} .chip.og{background:rgba(239,68,68,.15);border-color:#7f1d1d}
+    .center{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:260px}
+    .score{font-size:clamp(28px,7vw,56px);font-weight:900;letter-spacing:1.6px;padding:6px 12px;border-radius:14px;border:1px solid rgba(255,255,255,.15);background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));width:100%;text-align:center}
+    .clock{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.04);font-variant-numeric:tabular-nums;font-weight:800;letter-spacing:.6px}
+    .dot{width:10px;height:10px;border-radius:999px;background:var(--danger)} .dot.play{background:var(--good);box-shadow:0 0 0 0 rgba(16,185,129,.6);animation:pulse 1.6s infinite}
+    @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(16,185,129,.6)}70%{box-shadow:0 0 0 10px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
+    .panel{margin-top:14px;background:linear-gradient(180deg,rgba(255,255,255,.02),rgba(255,255,255,0));border:1px solid var(--border);border-radius:14px;padding:14px}
+    .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    label{font-weight:700}
+    select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:#0b1426;color:var(--text)}
+    /* SVG arrows */
+    .arr{width:14px;height:14px;vertical-align:-2px;margin:0 6px}
+    .arr.red line,.arr.red polyline{stroke:#ef4444}
+    .arr.green line,.arr.green polyline{stroke:#10b981}
+    .arr line,.arr polyline{stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+    /* Card icons */
+    .icon-card{width:10px;height:14px;vertical-align:-2px;margin-right:6px}
+    .icon-card.y rect{fill:#facc15;stroke:#ca8a04}
+    .icon-card.r rect{fill:#ef4444;stroke:#b91c1c}
+    /* Modal base */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);z-index:50}
+    .modal-body{width:100%;max-width:520px;background:#0b1426;border:1px solid var(--border);border-radius:16px;padding:16px}
+    .hint{font-size:12px;opacity:.85}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="bar">
+      <input id="room" type="text" placeholder="Room code (e.g., LIONSU12)" />
+      <button id="connect" class="btn">Connect</button>
+      <span id="live" class="pill bad">Offline mode</span>
+      <button id="exportBtn" class="btn" title="Export match report">Export</button>
+      <span class="muted">Tip: Works fully offline. Fill Firebase keys to go live.</span>
+    </div>
+
+    <div class="tv">
+      <div class="side">
+        <div id="homeName" class="team" title="Click to edit name">HOME</div>
+        <button id="homeGoal" class="goal-btn">Goal</button>
+        <button id="homeSub" class="sub-btn">Substitute</button>
+        <div class="card-row">
+          <button id="homeCardY" class="card-btn yellow">Yellow</button>
+          <button id="homeCardR" class="card-btn red">Red</button>
+        </div>
+        <div id="homeScorers" class="scorers"></div>
+        <div id="homeSubs" class="subs"></div>
+        <div id="homeCards" class="cards"></div>
+      </div>
+
+      <div class="center">
+        <div id="score" class="score">0–0</div>
+        <div class="clock"><span id="liveDot" class="dot"></span><span id="time">00:00</span></div>
+        <div class="row" style="justify-content:center;margin-top:6px;gap:8px">
+          <button id="startBtn" class="btn">Kick Off</button>
+          <button id="pauseBtn" class="btn">Pause</button>
+          <button id="resumeBtn" class="btn">Resume</button>
+          <button id="resetBtn" class="btn">Reset</button>
+          <button id="undoBtn" class="btn" title="Undo last event">Undo</button>
+        </div>
+      </div>
+
+      <div class="side">
+        <div id="awayName" class="team" title="Click to edit name">AWAY</div>
+        <button id="awayGoal" class="goal-btn">Goal</button>
+        <button id="awaySub" class="sub-btn">Substitute</button>
+        <div class="card-row">
+          <button id="awayCardY" class="card-btn yellow">Yellow</button>
+          <button id="awayCardR" class="card-btn red">Red</button>
+        </div>
+        <div id="awayScorers" class="scorers"></div>
+        <div id="awaySubs" class="subs"></div>
+        <div id="awayCards" class="cards"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="row"><label>Home squad</label><input id="homeSquadInput" type="text" placeholder="Comma-separated: e.g., 1, 7 Smith, 10 Ava, 11"></div>
+      <div class="row"><label>Away squad</label><input id="awaySquadInput" type="text" placeholder="Comma-separated: e.g., 4, 8, 9 Jones, 14"></div>
+      <div class="row" style="margin-top:6px"><button id="saveSquads" class="btn">Save squads</button><button id="defaults" class="btn">Restore 1–11 each</button><span class="muted">Saved locally. Live sync when connected.</span></div>
+    </div>
+
+    <p class="muted">Minutes in brackets. OG label: <strong>OWN GOAL - NUMBER X</strong>. <span class="hint" id="modeHint"></span></p>
+  </div>
+
+  <!-- Goal Picker Modal -->
+  <div class="modal" id="pickerModal">
+    <div class="modal-body">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <strong id="pickerTitle">Add Goal</strong><button id="pickerClose" class="btn">Close</button>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center;margin:8px 0">
+        <label><input type="radio" name="goalMode" value="team" checked> Our scorer</label>
+        <label><input type="radio" name="goalMode" value="og"> Own goal (opposition number)</label>
+      </div>
+      <div><label id="pickerLabel">Select scorer</label><select id="pickerSelect"></select></div>
+      <div class="row" style="margin-top:10px;justify-content:flex-end"><button id="pickerSave" class="btn" style="background:linear-gradient(90deg,rgba(16,185,129,.18),rgba(34,197,94,.18))">Save</button></div>
+    </div>
+  </div>
+
+  <!-- Substitution Modal -->
+  <div class="modal" id="subModal">
+    <div class="modal-body">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <strong id="subTitle">Substitution</strong><button id="subClose" class="btn">Close</button>
+      </div>
+      <div class="row">
+        <div style="flex:1"><label>OFF (leaving)</label><select id="subOff"></select></div>
+        <div style="flex:1"><label>ON (coming on)</label><select id="subOn"></select></div>
+      </div>
+      <div class="row" style="margin-top:10px;justify-content:flex-end"><button id="subSave" class="btn" style="background:linear-gradient(90deg,rgba(245,158,11,.18),rgba(234,179,8,.18))">Save</button></div>
+    </div>
+  </div>
+
+  <!-- Card Modal -->
+  <div class="modal" id="cardModal">
+    <div class="modal-body">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <strong id="cardTitle">Disciplinary Card</strong><button id="cardClose" class="btn">Close</button>
+      </div>
+      <div class="row">
+        <div style="flex:1"><label>Player</label><select id="cardPlayer"></select></div>
+        <div style="flex:1">
+          <label>Type</label>
+          <div style="display:flex;gap:12px;align-items:center;margin-top:6px">
+            <label><input type="radio" name="cardType" value="Y" checked> Yellow</label>
+            <label><input type="radio" name="cardType" value="R"> Red</label>
+          </div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px;justify-content:flex-end"><button id="cardSave" class="btn" style="background:linear-gradient(90deg,rgba(234,179,8,.18),rgba(239,68,68,.18))">Save</button></div>
+    </div>
+  </div>
+
+  <!-- Export Modal -->
+  <div class="modal" id="exportModal">
+    <div class="modal-body" style="max-width:680px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <strong>Match Report</strong>
+        <div style="display:flex;gap:8px;align-items:center">
+          <a id="downloadCsv" class="btn" href="#" download="match_report.csv">Download CSV</a>
+          <button id="copyReport" class="btn">Copy text</button>
+          <button id="exportClose" class="btn">Close</button>
+        </div>
+      </div>
+      <textarea id="reportText" style="width:100%;height:320px;border-radius:10px;border:1px solid var(--border);background:#0b1426;color:var(--text);padding:10px"></textarea>
+    </div>
+  </div>
+
+  <script type="module">
+    // --- Config: fill these to enable Live mode; otherwise runs Offline mode ---
+    const firebaseConfig = {
+      apiKey: "PASTE_API_KEY",
+      authDomain: "PASTE_AUTH_DOMAIN",
+      databaseURL: "PASTE_DB_URL",
+      projectId: "PASTE_PROJECT_ID",
+      storageBucket: "PASTE_BUCKET",
+      messagingSenderId: "PASTE_SENDER_ID",
+      appId: "PASTE_APP_ID"
+    };
+    const hasLive = Object.values(firebaseConfig).every(v => v && !String(v).startsWith('PASTE_'));
+
+    const $ = s => document.querySelector(s);
+    const livePill = $('#live');
+    const modeHint = $('#modeHint');
+    const roomInput = $('#room'); const connectBtn = $('#connect');
+
+    const scoreEl = $('#score'); const timeEl = $('#time'); const dot = $('#liveDot');
+    const homeNameEl = $('#homeName'); const awayNameEl = $('#awayName');
+    const homeScEl = $('#homeScorers'); const awayScEl = $('#awayScorers');
+    const homeSubsEl = $('#homeSubs'); const awaySubsEl = $('#awaySubs');
+    const homeCardsEl = $('#homeCards'); const awayCardsEl = $('#awayCards');
+    const homeSquadInput = $('#homeSquadInput'); const awaySquadInput = $('#awaySquadInput');
+    const saveSquadsBtn = $('#saveSquads'); const defaultsBtn = $('#defaults');
+    const pickerModal = $('#pickerModal'); const pickerTitle = $('#pickerTitle'); const pickerLabel = $('#pickerLabel');
+    const pickerSelect = $('#pickerSelect'); const pickerSave = $('#pickerSave'); const pickerClose = $('#pickerClose');
+    const subModal = $('#subModal'); const subTitle = $('#subTitle'); const subOff = $('#subOff'); const subOn = $('#subOn'); const subSave = $('#subSave'); const subClose = $('#subClose');
+    const cardModal = $('#cardModal'); const cardTitle=$('#cardTitle'); const cardPlayer=$('#cardPlayer'); const cardSave=$('#cardSave'); const cardClose=$('#cardClose');
+    const exportBtn = $('#exportBtn'); const exportModal=$('#exportModal'); const reportText=$('#reportText'); const exportClose=$('#exportClose'); const downloadCsv=$('#downloadCsv'); const copyReport=$('#copyReport');
+    const undoBtn = $('#undoBtn');
+
+    // ---- State ----
+    let state = {
+      home:0, away:0,
+      startTs:null, pauseTs:null, pausedMs:0,
+      homeEvents:[], awayEvents:[],
+      homeSubs:[], awaySubs:[],
+      homeCards:[], awayCards:[],   // {type:'Y'|'R', name, minute}
+      homeSquad:[], awaySquad:[],
+      lastTeam:'home', goalMode:'team',
+      stack:[]
+    };
+    let connected = false, roomRef = null, firebase = null;
+
+    // Local storage
+    const LS_KEY='pp_coach_offline_or_live_v1';
+    const saveLocal=()=> localStorage.setItem(LS_KEY, JSON.stringify(state));
+    const loadLocal=()=>{ try{ const raw=localStorage.getItem(LS_KEY); if(raw) Object.assign(state, JSON.parse(raw)); }catch(e){} };
+
+    // Rendering
+    const scoreText = ()=> state.home + '–' + state.away;
+    const escapeHtml = s => String(s).replace(/[&<>\"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    const leftArrowRed = '<svg class="arr red" viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12,5 5,12 12,19"/></svg>';
+    const rightArrowGreen = '<svg class="arr green" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12,5 19,12 12,19"/></svg>';
+    const yIcon = '<svg class="icon-card y" viewBox="0 0 20 28" aria-hidden="true"><rect x="2" y="2" width="16" height="24" rx="2" ry="2"/></svg>';
+    const rIcon = '<svg class="icon-card r" viewBox="0 0 20 28" aria-hidden="true"><rect x="2" y="2" width="16" height="24" rx="2" ry="2"/></svg>';
+
+    function setScore(){ scoreEl.textContent = scoreText(); }
+    function chipGoal(e){ return `<span class="chip ${e.og?'og':''}">${escapeHtml(e.name)} (${e.minute}')</span>`; }
+    function chipSub(s){ return `<span class="chip sub">${leftArrowRed}${escapeHtml(s.off)} ${rightArrowGreen}${escapeHtml(s.on)} (${s.minute}')</span>`; }
+    function chipCard(c){ const ic = c.type==='R'?rIcon:yIcon; return `<span class="chip">${ic}${escapeHtml(c.name)} (${c.minute}')</span>`; }
+    function renderScorers(){ homeScEl.innerHTML = state.homeEvents.map(chipGoal).join(' '); awayScEl.innerHTML = state.awayEvents.map(chipGoal).join(' '); }
+    function renderSubs(){ homeSubsEl.innerHTML = state.homeSubs.map(chipSub).join(' '); awaySubsEl.innerHTML = state.awaySubs.map(chipSub).join(' '); }
+    function renderCards(){ homeCardsEl.innerHTML = state.homeCards.map(chipCard).join(' '); awayCardsEl.innerHTML = state.awayCards.map(chipCard).join(' '); }
+
+    // Time
+    function fmt(ms){ const t=Math.max(0,Math.floor(ms/1000)); const m=Math.floor(t/60), s=t%60; return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'); }
+    function elapsed(){ if(!state.startTs) return 0; const now=Date.now(); const base=now - state.startTs - state.pausedMs; if(state.pauseTs) return (state.pauseTs - state.startTs - state.pausedMs); return base; }
+    function currentMinute(){ return Math.max(1, Math.ceil(elapsed()/60000)); }
+    function renderClock(){ timeEl.textContent = fmt(elapsed()); const playing = !!state.startTs && !state.pauseTs; dot.classList.toggle('play', playing); }
+
+    // Name editing
+    function editName(el){ const cur=el.textContent.trim(); const next=prompt('Team name:',cur); if(next!==null&&next.trim()!==''){ el.textContent=next.trim().toUpperCase(); push(); } }
+    homeNameEl.addEventListener('click', ()=> editName(homeNameEl));
+    awayNameEl.addEventListener('click', ()=> editName(awayNameEl));
+
+    // Clock controls
+    let ticker=null;
+    function start(){ if(state.startTs) return; state.startTs=Date.now(); state.pausedMs=0; state.pauseTs=null; ticker=setInterval(renderClock,500); renderClock(); push(); }
+    function pause(){ if(!state.startTs || state.pauseTs) return; state.pauseTs=Date.now(); renderClock(); push(); }
+    function resume(){ if(!state.startTs || !state.pauseTs) return; state.pausedMs+=Date.now()-state.pauseTs; state.pauseTs=null; renderClock(); push(); }
+    function reset(){ state.home=0; state.away=0; state.startTs=null; state.pauseTs=null; state.pausedMs=0; clearInterval(ticker); ticker=null; state.homeEvents.length=0; state.awayEvents.length=0; state.homeSubs.length=0; state.awaySubs.length=0; state.homeCards.length=0; state.awayCards.length=0; state.stack.length=0; setScore(); renderScorers(); renderSubs(); renderCards(); renderClock(); push(); }
+    $('#startBtn').addEventListener('click', start); $('#pauseBtn').addEventListener('click', pause); $('#resumeBtn').addEventListener('click', resume); $('#resetBtn').addEventListener('click', reset);
+
+    // Squads
+    function parseSquad(text){ return (text||'').split(',').map(s=>s.trim()).filter(Boolean).slice(0,60); }
+    function renderSquadInputs(){ homeSquadInput.value = state.homeSquad.join(', '); awaySquadInput.value = state.awaySquad.join(', '); }
+    function saveSquads(){ state.homeSquad = parseSquad(homeSquadInput.value); state.awaySquad = parseSquad(awaySquadInput.value); saveLocal(); push(); }
+    saveSquadsBtn.addEventListener('click', ()=>{ saveSquads(); alert('Squads saved.'); });
+    defaultsBtn.addEventListener('click', ()=>{ state.homeSquad = Array.from({length:11},(_,i)=> String(i+1)); state.awaySquad = Array.from({length:11},(_,i)=> String(i+1)); renderSquadInputs(); saveLocal(); push(); });
+
+    // Helpers for OG numbers
+    function extractNumbers(list){ const nums=new Set(); list.forEach(it=>{ const m=String(it).match(/\\d+/g); if(m) m.forEach(n=>{ const v=parseInt(n,10); if(v>=0&&v<=99) nums.add(v); }); }); if(!nums.size){ for(let i=1;i<=30;i++) nums.add(i); } return Array.from(nums).sort((a,b)=>a-b).map(String); }
+
+    // Goal picker
+    function fillOptionsFromList(sel, list){ sel.innerHTML = list.map((name,i)=> `<option value="${i}">${escapeHtml(name)}</option>`).join(''); }
+    function fillOptionsNumbers(sel, numbers){ sel.innerHTML = numbers.map((num)=> `<option value="${num}">#${num}</option>`).join(''); }
+    function openPicker(team){ state.lastTeam=team; pickerTitle.textContent = team==='home' ? 'Add Goal — Home' : 'Add Goal — Away'; document.querySelector('input[name="goalMode"][value="team"]').checked=true; updatePickerOptions(); pickerModal.style.display='flex'; pickerSelect.focus(); }
+    function updatePickerOptions(){ const mode = document.querySelector('input[name="goalMode"]:checked').value; state.goalMode=mode; if(mode==='team'){ pickerLabel.textContent='Select scorer'; const list = state.lastTeam==='home'?state.homeSquad:state.awaySquad; fillOptionsFromList(pickerSelect, list.length?list:['Unknown']); } else { pickerLabel.textContent='Select opposition shirt number'; const oppList = state.lastTeam==='home'?state.awaySquad:state.homeSquad; const numbers = extractNumbers(oppList); fillOptionsNumbers(pickerSelect, numbers); } }
+    document.querySelectorAll('input[name="goalMode"]').forEach(r=>r.addEventListener('change', updatePickerOptions));
+    function closePicker(){ pickerModal.style.display='none'; }
+    function savePicker(){ const mode=state.goalMode; const minute=currentMinute(); if(mode==='team'){ const list = state.lastTeam==='home'?state.homeSquad:state.awaySquad; const idx=parseInt(pickerSelect.value||'0',10); const name=(list[idx]!==undefined?list[idx]:'Unknown'); if(state.lastTeam==='home'){ state.home++; state.homeEvents.push({name,minute}); state.stack.push({type:'goal',team:'home'}); } else { state.away++; state.awayEvents.push({name,minute}); state.stack.push({type:'goal',team:'away'}); } } else { const number=String(pickerSelect.value||'0'); const name=`OWN GOAL - NUMBER ${number}`; if(state.lastTeam==='home'){ state.home++; state.homeEvents.push({name,minute,og:true}); state.stack.push({type:'goal',team:'home'});} else { state.away++; state.awayEvents.push({name,minute,og:true}); state.stack.push({type:'goal',team:'away'});} } setScore(); renderScorers(); saveLocal(); push(); closePicker(); }
+    $('#homeGoal').addEventListener('click', ()=> openPicker('home')); $('#awayGoal').addEventListener('click', ()=> openPicker('away'));
+    pickerSave.addEventListener('click', savePicker); pickerClose.addEventListener('click', closePicker); pickerModal.addEventListener('click', e=>{ if(e.target===pickerModal) closePicker(); });
+
+    // Subs
+    function fillOptions(sel, list){ sel.innerHTML = list.map((name,i)=> `<option value="${i}">${escapeHtml(name)}</option>`).join(''); }
+    function openSub(team){ state.lastTeam=team; const list=team==='home'?state.homeSquad:state.awaySquad; if(!list.length){ alert('Squad list is empty.'); return; } subTitle.textContent = team==='home'?'Substitution — Home':'Substitution — Away'; fillOptions(subOff, list); fillOptions(subOn, list); subModal.style.display='flex'; subOff.focus(); }
+    function closeSub(){ subModal.style.display='none'; }
+    function saveSub(){ const team=state.lastTeam; const list=team==='home'?state.homeSquad:state.awaySquad; if(!list.length){ closeSub(); return; } const offIdx=parseInt(subOff.value||'0',10), onIdx=parseInt(subOn.value||'0',10); const offName=list[Math.max(0,Math.min(offIdx,list.length-1))]||'Unknown'; const onName=list[Math.max(0,Math.min(onIdx,list.length-1))]||'Unknown'; const minute=currentMinute(); if(team==='home'){ state.homeSubs.push({off:offName,on:onName,minute}); state.stack.push({type:'sub',team:'home'});} else { state.awaySubs.push({off:offName,on:onName,minute}); state.stack.push({type:'sub',team:'away'});} renderSubs(); saveLocal(); push(); closeSub(); }
+    $('#homeSub').addEventListener('click', ()=> openSub('home')); $('#awaySub').addEventListener('click', ()=> openSub('away'));
+    subSave.addEventListener('click', saveSub); subClose.addEventListener('click', closeSub); subModal.addEventListener('click', (e)=>{ if(e.target===subModal) closeSub(); });
+
+    // Cards (two buttons)
+    function openCard(team, presetType='Y'){
+      state.lastTeam=team;
+      cardTitle.textContent = (presetType==='R' ? 'Red Card' : 'Yellow Card') + (team==='home'?' — Home':' — Away');
+      const list = team==='home'?state.homeSquad:state.awaySquad;
+      if(!list.length){ alert('Squad list is empty.'); return; }
+      fillOptions(cardPlayer, list);
+      const radio = document.querySelector('input[name="cardType"][value="'+presetType+'"]');
+      if (radio) radio.checked = true;
+      cardModal.style.display='flex';
+      cardPlayer.focus();
+    }
+    function closeCard(){ cardModal.style.display='none'; }
+    function saveCard(){
+      const team=state.lastTeam; const list=team==='home'?state.homeSquad:state.awaySquad;
+      const idx=parseInt(cardPlayer.value||'0',10); const name=list[Math.max(0,Math.min(idx,list.length-1))]||'Unknown';
+      const type = document.querySelector('input[name="cardType"]:checked').value;
+      const minute=currentMinute();
+      if(team==='home'){ state.homeCards.push({type,name,minute}); state.stack.push({type:'card',team:'home'});} else { state.awayCards.push({type,name,minute}); state.stack.push({type:'card',team:'away'});}
+      renderCards(); saveLocal(); push(); closeCard();
+    }
+    $('#homeCardY').addEventListener('click', ()=> openCard('home','Y'));
+    $('#homeCardR').addEventListener('click', ()=> openCard('home','R'));
+    $('#awayCardY').addEventListener('click', ()=> openCard('away','Y'));
+    $('#awayCardR').addEventListener('click', ()=> openCard('away','R'));
+    cardSave.addEventListener('click', saveCard); cardClose.addEventListener('click', closeCard); cardModal.addEventListener('click', e=>{ if(e.target===cardModal) closeCard(); });
+
+    // Undo
+    function undo(){ const e=state.stack.pop(); if(!e){ alert('Nothing to undo.'); return; } if(e.type==='goal'){ if(e.team==='home'){ if(state.home>0) state.home--; state.homeEvents.pop(); } else { if(state.away>0) state.away--; state.awayEvents.pop(); } setScore(); renderScorers(); } else if(e.type==='sub'){ if(e.team==='home'){ state.homeSubs.pop(); } else { state.awaySubs.pop(); } renderSubs(); } else if(e.type==='card'){ if(e.team==='home'){ state.homeCards.pop(); } else { state.awayCards.pop(); } renderCards(); } saveLocal(); push(); }
+    undoBtn.addEventListener('click', undo);
+    window.addEventListener('keydown', e=>{ if(e.ctrlKey && e.key.toLowerCase()==='z'){ e.preventDefault(); undo(); } });
+
+    // Clock ticker
+    setInterval(renderClock, 500);
+
+    // Live mode (dynamic import)
+    async function connectRoom(){
+      const room = roomInput.value.trim();
+      if(!room){ alert('Enter a room code.'); return; }
+      if(!hasLive){
+        alert('Live mode requires Firebase keys (runs offline otherwise).');
+        return;
+      }
+      livePill.textContent='Connecting…'; livePill.className='pill';
+      try {
+        if(!firebase){
+          firebase = {};
+          firebase.app = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
+          firebase.dbm = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js');
+          firebase.authm = await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js');
+          firebase.appInstance = firebase.app.initializeApp(firebaseConfig);
+          firebase.db = firebase.dbm.getDatabase(firebase.appInstance);
+          firebase.auth = firebase.authm.getAuth(firebase.appInstance);
+          await firebase.authm.signInAnonymously(firebase.auth);
+        }
+        const { ref, onValue, get, set, update } = firebase.dbm;
+        roomRef = ref(firebase.db, 'rooms/'+room);
+        const snap = await get(roomRef);
+        if(!snap.exists()){
+          await set(roomRef, { hostUid: firebase.auth.currentUser?.uid || 'host', state: stateForWire() });
+        } else {
+          const data = snap.val();
+          if(data.hostUid && data.hostUid !== (firebase.auth.currentUser?.uid || 'host')){
+            alert('This room is controlled by another device. Use a different room code.');
+            livePill.textContent='Blocked'; livePill.className='pill bad'; return;
+          }
+          if(data.state){ Object.assign(state, data.state); renderAll(); }
+        }
+        connected = true; livePill.textContent='Live'; livePill.className='pill ok';
+        onValue(firebase.dbm.ref(firebase.db, 'rooms/'+room+'/state'), (s)=>{
+          const st = s.val(); if(st){ Object.assign(state, st); renderAll(); }
+        });
+        push();
+      } catch(err){
+        console.error(err); alert('Live connect failed: '+err.message);
+        livePill.textContent='Offline mode'; livePill.className='pill bad';
+      }
+    }
+    connectBtn.addEventListener('click', connectRoom);
+
+    function stateForWire(){
+      const {stack, ...wire} = state;
+      wire.homeName = homeNameEl.textContent.trim();
+      wire.awayName = awayNameEl.textContent.trim();
+      return wire;
+    }
+    function renderAll(){
+      setScore(); renderScorers(); renderSubs(); renderCards(); renderClock();
+      if(state.homeName) homeNameEl.textContent = state.homeName;
+      if(state.awayName) awayNameEl.textContent = state.awayName;
+      renderSquadInputs();
+    }
+    async function push(){
+      saveLocal();
+      if(!connected || !roomRef || !firebase) return;
+      try {
+        const wire = stateForWire();
+        await firebase.dbm.update(roomRef, { state: wire, updatedAt: Date.now() });
+      } catch(e){ console.warn('Push failed', e); livePill.textContent='Reconnecting…'; livePill.className='pill'; }
+    }
+
+    // Export
+    function buildReport(){
+      const hn = (state.homeName || 'HOME'), an = (state.awayName || 'AWAY');
+      const lines = [];
+      lines.push(`${hn} ${state.home}–${state.away} ${an}`);
+      lines.push(`Time: ${new Date().toLocaleString()}`);
+      lines.push('');
+      const goalLine = (team, e) => `(${e.minute}') ${team}: ${e.name}`;
+      const subLine = (team, s) => `(${s.minute}') ${team}: Sub OFF ${s.off} → ON ${s.on}`;
+      const cardLine = (team, c) => `(${c.minute}') ${team}: ${c.type==='R'?'Red Card':'Yellow Card'} ${c.name}`;
+      const events = [];
+      state.homeEvents.forEach(e=>events.push({m:e.minute,t:'H',txt:goalLine(hn,e)}));
+      state.awayEvents.forEach(e=>events.push({m:e.minute,t:'A',txt:goalLine(an,e)}));
+      state.homeSubs.forEach(s=>events.push({m:s.minute,t:'H',txt:subLine(hn,s)}));
+      state.awaySubs.forEach(s=>events.push({m:s.minute,t:'A',txt:subLine(an,s)}));
+      state.homeCards.forEach(c=>events.push({m:c.minute,t:'H',txt:cardLine(hn,c)}));
+      state.awayCards.forEach(c=>events.push({m:c.minute,t:'A',txt:cardLine(an,c)}));
+      events.sort((a,b)=>a.m-b.m);
+      lines.push('Timeline:');
+      if(events.length===0) lines.push('  (no events)');
+      events.forEach(e=>lines.push('  '+e.txt));
+      lines.push('');
+      lines.push(`${hn} goals: ${state.homeEvents.map(e=>e.name+' ('+e.minute+'\\')').join(', ') || '—'}`);
+      lines.push(`${an} goals: ${state.awayEvents.map(e=>e.name+' ('+e.minute+'\\')').join(', ') || '—'}`);
+      lines.push(`${hn} cards: ${state.homeCards.map(c=> (c.type==='R'?'Red':'Yellow')+' '+c.name+' ('+c.minute+'\\')').join(', ') || '—'}`);
+      lines.push(`${an} cards: ${state.awayCards.map(c=> (c.type==='R'?'Red':'Yellow')+' '+c.name+' ('+c.minute+'\\')').join(', ') || '—'}`);
+      return lines.join('\\n');
+    }
+    function buildCsv(){
+      const hn = (state.homeName || 'HOME'), an = (state.awayName || 'AWAY');
+      const rows = [['Minute','Team','Event','Detail']];
+      state.homeEvents.forEach(e=> rows.push([e.minute, hn, e.og?'Own Goal':'Goal', e.name]));
+      state.awayEvents.forEach(e=> rows.push([e.minute, an, e.og?'Own Goal':'Goal', e.name]));
+      state.homeSubs.forEach(s=> rows.push([s.minute, hn, 'Substitution', `OFF ${s.off} / ON ${s.on}`]));
+      state.awaySubs.forEach(s=> rows.push([s.minute, an, 'Substitution', `OFF ${s.off} / ON ${s.on}`]));
+      state.homeCards.forEach(c=> rows.push([c.minute, hn, c.type==='R'?'Red Card':'Yellow Card', c.name]));
+      state.awayCards.forEach(c=> rows.push([c.minute, an, c.type==='R'?'Red Card':'Yellow Card', c.name]));
+      return rows.map(r => r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\\n');
+    }
+    function openExport(){
+      const text = buildReport();
+      reportText.value = text;
+      const csv = buildCsv();
+      const blob = new Blob([csv], {type:'text/csv'});
+      const url = URL.createObjectURL(blob);
+      downloadCsv.href = url;
+      exportModal.style.display='flex';
+      reportText.focus();
+      reportText.select();
+    }
+    exportBtn.addEventListener('click', openExport);
+    exportClose.addEventListener('click', ()=>{ exportModal.style.display='none'; });
+    copyReport.addEventListener('click', async ()=>{
+      try { await navigator.clipboard.writeText(reportText.value); copyReport.textContent='Copied!'; setTimeout(()=>copyReport.textContent='Copy text',1200); }
+      catch(e){ alert('Copy failed'); }
+    });
+    exportModal.addEventListener('click', e=>{ if(e.target===exportModal) exportModal.style.display='none'; });
+
+    // Init
+    function init(){ 
+      loadLocal(); 
+      if(!Array.isArray(state.homeSquad)||!state.homeSquad.length) state.homeSquad = Array.from({length:11},(_,i)=> String(i+1)); 
+      if(!Array.isArray(state.awaySquad)||!state.awaySquad.length) state.awaySquad = Array.from({length:11},(_,i)=> String(i+1)); 
+      renderAll(); 
+      modeHint.textContent = hasLive ? 'Live mode available — enter room + Connect.' : 'Offline mode (fill Firebase keys to enable live sync).';
+      if(!hasLive){ connectBtn.disabled=false; }
+      if(hasLive){ livePill.textContent='Ready for Live'; livePill.className='pill'; }
+    }
+    init();
+  </script>
+</body>
+</html>
